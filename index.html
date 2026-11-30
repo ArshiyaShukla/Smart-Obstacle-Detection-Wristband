@@ -1,0 +1,1322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart Obstacle-Detection Wristband — 3D Simulation</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <!-- Three.js & OrbitControls -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      margin: 0;
+      overflow: hidden;
+      background-color: #0b1120;
+      user-select: none;
+    }
+    .font-mono-code {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    /* Custom Range Slider */
+    input[type=range] {
+      -webkit-appearance: none;
+      background: transparent;
+    }
+    input[type=range]::-webkit-slider-runnable-track {
+      height: 8px;
+      border-radius: 999px;
+      background: #1e293b;
+      border: 1px solid #334155;
+    }
+    input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      height: 20px;
+      width: 20px;
+      border-radius: 50%;
+      background: #2dd4bf;
+      cursor: pointer;
+      margin-top: -7px;
+      box-shadow: 0 0 10px rgba(45, 212, 191, 0.7);
+      transition: transform 0.15s ease;
+    }
+    input[type=range]::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+    }
+    /* Glassmorphism panels */
+    .glass-panel {
+      background: rgba(15, 23, 42, 0.82);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(51, 65, 85, 0.7);
+    }
+  </style>
+</head>
+<body class="text-slate-100 antialiased">
+
+  <!-- 3D Canvas Container -->
+  <div id="canvas-container" class="fixed inset-0 w-full h-full z-0"></div>
+
+  <!-- Top Header Bar -->
+  <header class="fixed top-4 left-4 right-4 z-10 flex flex-wrap items-center justify-between gap-3 pointer-events-none">
+    <div class="glass-panel rounded-2xl px-5 py-3 shadow-2xl pointer-events-auto flex items-center gap-3.5">
+      <div class="w-10 h-10 rounded-xl bg-teal-500/20 border border-teal-400/40 flex items-center justify-center text-teal-400">
+        <i class="fa-solid fa-wave-square text-lg"></i>
+      </div>
+      <div>
+        <div class="flex items-center gap-2">
+          <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-white">Smart Obstacle-Detection Wristband</h1>
+          <span class="hidden sm:inline-block text-[11px] font-mono-code uppercase px-2 py-0.5 rounded-full bg-teal-500/20 text-teal-300 border border-teal-500/30">3D Prototype Sim</span>
+        </div>
+        <p class="text-xs text-slate-400">Arduino Nano • HC-SR04 Ultrasonic • 2N2222 Haptic Driver</p>
+      </div>
+    </div>
+
+    <!-- Quick Action Toggles -->
+    <div class="glass-panel rounded-2xl p-2 shadow-2xl pointer-events-auto flex items-center gap-2">
+      <!-- Power Switch -->
+      <button id="btn-power" class="px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition-all bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-500/30">
+        <i class="fa-solid fa-power-off"></i>
+        <span id="power-label">POWER: ON</span>
+      </button>
+
+      <!-- X-Ray / Internal View -->
+      <button id="btn-xray" class="px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition-all bg-slate-800/90 text-slate-300 border border-slate-700 hover:border-teal-400/50 hover:text-teal-300">
+        <i class="fa-solid fa-eye"></i>
+        <span id="xray-label">X-Ray Enclosure</span>
+      </button>
+
+      <!-- Audio Mute/Unmute -->
+      <button id="btn-audio" class="px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition-all bg-slate-800/90 text-slate-300 border border-slate-700 hover:border-teal-400/50 hover:text-teal-300" title="Toggle Haptic Sound Effect">
+        <i id="audio-icon" class="fa-solid fa-volume-xmark text-rose-400"></i>
+        <span class="hidden md:inline" id="audio-label">Haptic Audio: OFF</span>
+      </button>
+
+      <!-- Reset Camera -->
+      <button id="btn-reset-cam" class="p-2 rounded-xl text-xs font-bold bg-slate-800/90 text-slate-300 border border-slate-700 hover:border-teal-400/50 hover:text-teal-300" title="Reset Camera View">
+        <i class="fa-solid fa-camera-rotate"></i>
+      </button>
+    </div>
+  </header>
+
+  <!-- Component Hover / Click Inspector Tooltip -->
+  <div id="component-tooltip" class="fixed z-20 pointer-events-none hidden glass-panel rounded-xl px-4 py-3 shadow-2xl border-teal-400/60 max-w-xs transition-opacity duration-150">
+    <div class="flex items-center gap-2 mb-1">
+      <span class="w-2 h-2 rounded-full bg-teal-400 animate-ping"></span>
+      <h4 id="tooltip-title" class="text-sm font-bold text-teal-300">Component Name</h4>
+    </div>
+    <p id="tooltip-pin" class="text-[11px] font-mono-code text-rose-300 mb-1">Pinout Info</p>
+    <p id="tooltip-desc" class="text-xs text-slate-300 leading-relaxed">Component description.</p>
+  </div>
+
+  <!-- Left / Bottom-Left Telemetry & Serial Monitor HUD -->
+  <aside class="fixed bottom-4 left-4 right-4 sm:right-auto sm:w-96 z-10 glass-panel rounded-2xl p-4 sm:p-5 shadow-2xl flex flex-col gap-4">
+    <!-- Top Row: Live Distance & Echo Time -->
+    <div class="flex items-center justify-between border-b border-slate-700/80 pb-3">
+      <div>
+        <span class="text-[11px] font-mono-code uppercase tracking-wider text-slate-400 block">Measured Distance</span>
+        <div class="flex items-baseline gap-1.5 mt-0.5">
+          <span id="hud-distance" class="text-3xl font-extrabold font-mono-code text-teal-400">65</span>
+          <span class="text-sm font-mono-code text-slate-400">cm</span>
+        </div>
+      </div>
+
+      <div class="text-right">
+        <span class="text-[11px] font-mono-code uppercase tracking-wider text-slate-400 block">Echo Round-Trip</span>
+        <div class="flex items-baseline justify-end gap-1 mt-0.5">
+          <span id="hud-echo" class="text-xl font-bold font-mono-code text-slate-200">3824</span>
+          <span class="text-xs font-mono-code text-slate-400">µs</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Active Threshold & Pulse Blocks (Matches Slide 7 of PPT) -->
+    <div>
+      <div class="flex items-center justify-between mb-2">
+        <span class="text-xs font-semibold text-slate-300">Tactile Alert Pattern</span>
+        <span id="hud-zone-badge" class="text-[11px] font-mono-code font-bold px-2.5 py-0.5 rounded-full bg-teal-500/20 text-teal-300 border border-teal-500/40">
+          51–100 cm • 1 Pulse
+        </span>
+      </div>
+
+      <!-- Visual Pulse Blocks -->
+      <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div id="pulse-block-1" class="w-12 h-5 rounded-md bg-teal-500 transition-all duration-100 shadow-lg shadow-teal-500/30"></div>
+          <div id="pulse-block-2" class="w-12 h-5 rounded-md bg-slate-800 border border-slate-700 transition-all duration-100"></div>
+          <div id="pulse-block-3" class="w-12 h-5 rounded-md bg-slate-800 border border-slate-700 transition-all duration-100"></div>
+        </div>
+        <span id="hud-motor-state" class="text-[11px] font-mono-code text-slate-400">MOTOR: IDLE</span>
+      </div>
+    </div>
+
+    <!-- Distance Control Slider & Auto-Sweep -->
+    <div class="space-y-2.5 pt-1">
+      <div class="flex items-center justify-between">
+        <label for="distance-slider" class="text-xs font-semibold text-slate-300 flex items-center gap-1.5">
+          <i class="fa-solid fa-arrows-left-right text-teal-400"></i>
+          Obstacle Distance
+        </label>
+        <button id="btn-auto-move" class="text-[11px] font-mono-code px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-teal-300 border border-slate-700 transition-colors flex items-center gap-1.5">
+          <i class="fa-solid fa-play text-[9px]" id="auto-icon"></i>
+          <span id="auto-label">Auto-Demo</span>
+        </button>
+      </div>
+
+      <input id="distance-slider" type="range" min="10" max="140" value="65" class="w-full cursor-pointer" />
+
+      <div class="flex justify-between text-[10px] font-mono-code text-slate-500">
+        <span class="text-rose-400">10cm (3 Pulses)</span>
+        <span class="text-amber-400">50cm (2 Pulses)</span>
+        <span class="text-teal-400">100cm (1 Pulse)</span>
+        <span>140cm (Safe)</span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Right-Side Mini Pinout & Legend Card (Desktop) -->
+  <aside class="hidden lg:flex fixed bottom-4 right-4 w-80 z-10 glass-panel rounded-2xl p-4 shadow-2xl flex-col gap-3">
+    <div class="flex items-center justify-between border-b border-slate-700/80 pb-2">
+      <span class="text-xs font-bold uppercase tracking-wider text-teal-300 font-mono-code">
+        <i class="fa-solid fa-microchip mr-1.5"></i>Circuit Pinout
+      </span>
+      <span class="text-[10px] text-slate-400">Click X-Ray to inspect</span>
+    </div>
+
+    <div class="grid grid-cols-2 gap-2 text-[11px] font-mono-code">
+      <div class="bg-slate-900/70 p-2 rounded-lg border border-slate-800">
+        <span class="text-slate-400 block text-[10px]">HC-SR04 Sensor</span>
+        <span class="text-teal-300">TRIG → D6</span><br>
+        <span class="text-teal-300">ECHO → D7</span>
+      </div>
+      <div class="bg-slate-900/70 p-2 rounded-lg border border-slate-800">
+        <span class="text-slate-400 block text-[10px]">Motor Driver</span>
+        <span class="text-rose-300">D9 → 1kΩ → Base</span><br>
+        <span class="text-rose-300">1N4007 Flyback</span>
+      </div>
+    </div>
+
+    <div class="text-[11px] text-slate-400 flex items-center justify-between pt-1">
+      <span><i class="fa-solid fa-computer-mouse text-slate-300 mr-1"></i> Drag to orbit • Scroll to zoom</span>
+      <span class="text-teal-400 font-semibold">Team Prototype</span>
+    </div>
+  </aside>
+
+  <script>
+    // =========================================================================
+    // 1. STATE & HARDWARE CONFIGURATION
+    // =========================================================================
+    const state = {
+      powerOn: true,
+      xrayMode: false,
+      audioEnabled: false,
+      autoMove: false,
+      autoDir: -1,
+      distanceCm: 65, // 10 to 140 cm
+      isVibrating: false,
+      activePulsesCount: 1,
+      currentPulseIndex: -1,
+      lastCycleTime: 0
+    };
+
+    // Component Metadata for Interactive Raycasting Tooltip
+    const componentMetadata = {
+      arduino: {
+        title: "Arduino Nano (ATmega328P)",
+        pin: "D6 (TRIG), D7 (ECHO), D9 (Motor PWM/Digital), 5V, GND",
+        desc: "The brain of the wristband. Measures ultrasonic echo duration using pulseIn() and drives vibration pulse patterns."
+      },
+      ultrasonic: {
+        title: "HC-SR04 Ultrasonic Sensor",
+        pin: "VCC → 5V | GND → GND | TRIG → D6 | ECHO → D7",
+        desc: "Emits 40kHz ultrasonic sound waves from TRIG and listens for reflections on ECHO to compute distance."
+      },
+      motor: {
+        title: "Mini Coin Vibration Motor (3V DC)",
+        pin: "Positive (+) → Supply | Negative (-) → 2N2222 Collector",
+        desc: "Eccentric rotating mass (ERM) coin motor delivering silent tactile pulse alerts to the wearer's wrist."
+      },
+      transistor: {
+        title: "2N2222 NPN Transistor + 1kΩ Resistor",
+        pin: "Arduino D9 → 1kΩ Resistor → Base | Emitter → GND",
+        desc: "Acts as an electronic switch so Arduino D9 can safely drive the higher current needed by the vibration motor."
+      },
+      diode: {
+        title: "1N4007 Flyback Protection Diode",
+        pin: "Connected across motor terminals (cathode stripe to +)",
+        desc: "Protects the 2N2222 transistor and Arduino Nano from reverse voltage spikes when the motor switches off."
+      },
+      battery: {
+        title: "Portable Power Supply & Slide Switch",
+        pin: "SPDT Slide Switch → VIN / 5V Rail & Common GND",
+        desc: "Compact battery pack with an external SPDT slide switch to power the wristband cleanly."
+      },
+      breadboard: {
+        title: "170-Point Mini Solderless Breadboard",
+        pin: "Internal Interconnection Matrix",
+        desc: "Holds the Arduino Nano, transistor driver, resistor, diode, and short jumper wires neatly inside the box."
+      }
+    };
+
+    // =========================================================================
+    // 2. WEB AUDIO API HAPTIC BUZZ SYNTHESIZER
+    // =========================================================================
+    let audioCtx = null;
+
+    function triggerHapticSound(durationSec = 0.09, freq = 145) {
+      if (!state.audioEnabled || !state.powerOn) return;
+      try {
+        if (!audioCtx) {
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        // Low-frequency triangle/sawtooth mimics a coin vibration motor buzz
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(freq * 0.85, audioCtx.currentTime + durationSec);
+
+        gain.gain.setValueAtTime(0.001, audioCtx.currentTime);
+        gain.gain.linearRampToValueAtTime(0.14, audioCtx.currentTime + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + durationSec);
+
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + durationSec + 0.01);
+      } catch (e) {
+        // Ignore audio errors if browser blocks autoplay
+      }
+    }
+
+    // =========================================================================
+    // 3. THREE.JS SCENE, CAMERA, RENDERER & LIGHTING
+    // =========================================================================
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0b1120);
+    scene.fog = new THREE.FogExp2(0x0b1120, 0.018);
+
+    const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 200);
+    camera.position.set(14, 11, 18);
+
+    // Safe WebGLRenderer initialization with software fallback support
+    let renderer = null;
+    let isWebGLAvailable = false;
+    let fallbackCanvas = null;
+    let fallbackCtx = null;
+
+    try {
+      const testCanvas = document.createElement('canvas');
+      const gl = testCanvas.getContext('webgl2', { failIfMajorPerformanceCaveat: false }) ||
+                 testCanvas.getContext('webgl', { failIfMajorPerformanceCaveat: false }) ||
+                 testCanvas.getContext('experimental-webgl', { failIfMajorPerformanceCaveat: false });
+      if (gl) {
+        renderer = new THREE.WebGLRenderer({
+          antialias: true,
+          powerPreference: "default",
+          failIfMajorPerformanceCaveat: false
+        });
+        isWebGLAvailable = true;
+      }
+    } catch (err) {
+      isWebGLAvailable = false;
+    }
+
+    if (isWebGLAvailable && renderer) {
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.15;
+      container.appendChild(renderer.domElement);
+    } else {
+      // High-detail Interactive 2D Isometric Hardware Fallback Renderer when WebGL is disabled
+      fallbackCanvas = document.createElement('canvas');
+      fallbackCanvas.width = window.innerWidth;
+      fallbackCanvas.height = window.innerHeight;
+      fallbackCanvas.style.display = 'block';
+      fallbackCanvas.style.width = '100%';
+      fallbackCanvas.style.height = '100%';
+      container.appendChild(fallbackCanvas);
+      fallbackCtx = fallbackCanvas.getContext('2d');
+    }
+
+    // OrbitControls only attach if WebGL renderer is active
+    const controls = isWebGLAvailable && renderer
+      ? new THREE.OrbitControls(camera, renderer.domElement)
+      : {
+          enableDamping: false,
+          target: new THREE.Vector3(2.5, 2.2, 0),
+          update: function () {}
+        };
+    if (isWebGLAvailable && renderer) {
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.06;
+      controls.maxPolarAngle = Math.PI / 2 - 0.03; // Prevent clipping below floor
+      controls.minDistance = 6;
+      controls.maxDistance = 42;
+      controls.target.set(2.5, 2.2, 0);
+    }
+
+    // Studio Lighting Setup
+    const ambientLight = new THREE.AmbientLight(0xdbeafe, 0.55);
+    scene.add(ambientLight);
+
+    const keyLight = new THREE.DirectionalLight(0xffffff, 1.1);
+    keyLight.position.set(12, 22, 14);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.width = 2048;
+    keyLight.shadow.mapSize.height = 2048;
+    keyLight.shadow.camera.near = 2;
+    keyLight.shadow.camera.far = 60;
+    const d = 18;
+    keyLight.shadow.camera.left = -d;
+    keyLight.shadow.camera.right = d;
+    keyLight.shadow.camera.top = d;
+    keyLight.shadow.camera.bottom = -d;
+    keyLight.shadow.bias = -0.0005;
+    scene.add(keyLight);
+
+    const tealRimLight = new THREE.PointLight(0x2dd4bf, 0.9, 30);
+    tealRimLight.position.set(-8, 8, -8);
+    scene.add(tealRimLight);
+
+    const warmFillLight = new THREE.PointLight(0xfb7185, 0.45, 25);
+    warmFillLight.position.set(10, 5, -10);
+    scene.add(warmFillLight);
+
+    // =========================================================================
+    // 4. STUDIO FLOOR & DISTANCE RULER GRID
+    // =========================================================================
+    const floorGeo = new THREE.PlaneGeometry(120, 120);
+    const floorMat = new THREE.MeshStandardMaterial({
+      color: 0x0f172a,
+      roughness: 0.85,
+      metalness: 0.15
+    });
+    const floor = new THREE.Mesh(floorGeo, floorMat);
+    floor.rotation.x = -Math.PI / 2;
+    floor.receiveShadow = true;
+    scene.add(floor);
+
+    const gridHelper = new THREE.GridHelper(60, 60, 0x1e293b, 0x1e293b);
+    gridHelper.position.y = 0.01;
+    scene.add(gridHelper);
+
+    // =========================================================================
+    // 5. BUILD WRISTBAND & INTERNAL ELECTRONICS (DETAILED 3D ASSEMBLY)
+    // =========================================================================
+    const interactiveMeshes = []; // For hover/click inspection
+
+    function registerInteractive(mesh, key) {
+      mesh.userData.componentKey = key;
+      interactiveMeshes.push(mesh);
+    }
+
+    // Master Wristband Group (vibrates when motor pulses)
+    const wristbandAssembly = new THREE.Group();
+    wristbandAssembly.position.set(-3.5, 2.1, 0);
+    scene.add(wristbandAssembly);
+
+    // --- 5A. Wearable Velcro Wrist Strap ---
+    const strapMat = new THREE.MeshStandardMaterial({
+      color: 0x18181b,
+      roughness: 0.92,
+      metalness: 0.05
+    });
+    // Curved Wrist Band Loop underneath enclosure
+    const strapGeo = new THREE.TorusGeometry(2.35, 0.38, 16, 48, Math.PI * 1.45);
+    const strapMesh = new THREE.Mesh(strapGeo, strapMat);
+    strapMesh.rotation.y = Math.PI / 2;
+    strapMesh.rotation.z = Math.PI * 0.78;
+    strapMesh.position.set(0, -0.35, 0);
+    strapMesh.scale.set(1, 0.85, 2.3);
+    strapMesh.castShadow = true;
+    strapMesh.receiveShadow = true;
+    wristbandAssembly.add(strapMesh);
+
+    // Side Strap Loops
+    const loopGeo = new THREE.BoxGeometry(0.3, 0.7, 2.2);
+    const leftLoop = new THREE.Mesh(loopGeo, strapMat);
+    leftLoop.position.set(-0.2, 0.85, -2.05);
+    const rightLoop = new THREE.Mesh(loopGeo, strapMat);
+    rightLoop.position.set(-0.2, 0.85, 2.05);
+    wristbandAssembly.add(leftLoop, rightLoop);
+
+    // --- 5B. Sleek Enclosure Case (Toggleable X-Ray / Transparent) ---
+    // Enclosure dimensions: X=3.8 (depth), Y=2.4 (height), Z=3.8 (width)
+    const boxW = 3.8, boxH = 2.3, boxD = 3.8;
+    const enclosureMat = new THREE.MeshPhysicalMaterial({
+      color: 0x0f766e, // Deep Teal product casing
+      roughness: 0.35,
+      metalness: 0.1,
+      transparent: true,
+      opacity: 1.0,
+      side: THREE.DoubleSide
+    });
+
+    const lidMat = new THREE.MeshPhysicalMaterial({
+      color: 0x115e59,
+      roughness: 0.3,
+      metalness: 0.15,
+      transparent: true,
+      opacity: 1.0
+    });
+
+    // Bottom Base Plate (always solid)
+    const basePlate = new THREE.Mesh(
+      new THREE.BoxGeometry(boxW, 0.15, boxD),
+      new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.6 })
+    );
+    basePlate.position.set(0, 0.8, 0);
+    basePlate.castShadow = true;
+    basePlate.receiveShadow = true;
+    wristbandAssembly.add(basePlate);
+
+    // Enclosure Walls Group (becomes translucent in X-Ray mode)
+    const enclosureShell = new THREE.Group();
+    wristbandAssembly.add(enclosureShell);
+
+    // Back Wall (-X)
+    const backWall = new THREE.Mesh(new THREE.BoxGeometry(0.14, boxH, boxD), enclosureMat);
+    backWall.position.set(-boxW / 2 + 0.07, 0.8 + boxH / 2, 0);
+    backWall.castShadow = true;
+    enclosureShell.add(backWall);
+
+    // Left & Right Walls (-Z, +Z)
+    const sideWallGeo = new THREE.BoxGeometry(boxW, boxH, 0.14);
+    const leftWall = new THREE.Mesh(sideWallGeo, enclosureMat);
+    leftWall.position.set(0, 0.8 + boxH / 2, -boxD / 2 + 0.07);
+    leftWall.castShadow = true;
+
+    const rightWall = new THREE.Mesh(sideWallGeo, enclosureMat);
+    rightWall.position.set(0, 0.8 + boxH / 2, boxD / 2 - 0.07);
+    rightWall.castShadow = true;
+    enclosureShell.add(leftWall, rightWall);
+
+    // Front Faceplate (+X) with cutouts look
+    const frontWall = new THREE.Mesh(new THREE.BoxGeometry(0.14, boxH, boxD), enclosureMat);
+    frontWall.position.set(boxW / 2 - 0.07, 0.8 + boxH / 2, 0);
+    frontWall.castShadow = true;
+    enclosureShell.add(frontWall);
+
+    // Top Lid (slides/lifts slightly & becomes transparent in X-Ray mode)
+    const topLid = new THREE.Mesh(new THREE.BoxGeometry(boxW + 0.08, 0.16, boxD + 0.08), lidMat);
+    topLid.position.set(0, 0.8 + boxH + 0.06, 0);
+    topLid.castShadow = true;
+    enclosureShell.add(topLid);
+
+    // --- 5C. External Controls on Top Lid (Slide Switch & Status LED) ---
+    const switchGroup = new THREE.Group();
+    switchGroup.position.set(-0.9, 0.8 + boxH + 0.16, -1.1);
+    wristbandAssembly.add(switchGroup);
+
+    const switchBase = new THREE.Mesh(
+      new THREE.BoxGeometry(0.75, 0.12, 0.4),
+      new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.5 })
+    );
+    switchGroup.add(switchBase);
+
+    const switchKnob = new THREE.Mesh(
+      new THREE.BoxGeometry(0.28, 0.22, 0.26),
+      new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.6, roughness: 0.2 })
+    );
+    switchKnob.position.set(0.16, 0.12, 0); // ON position
+    switchGroup.add(switchKnob);
+    registerInteractive(switchBase, 'battery');
+    registerInteractive(switchKnob, 'battery');
+
+    // Status LED on top corner
+    const ledMat = new THREE.MeshStandardMaterial({
+      color: 0x2dd4bf,
+      emissive: 0x2dd4bf,
+      emissiveIntensity: 1.5,
+      roughness: 0.2
+    });
+    const statusLed = new THREE.Mesh(new THREE.SphereGeometry(0.13, 16, 16), ledMat);
+    statusLed.position.set(1.25, 0.8 + boxH + 0.16, -1.25);
+    wristbandAssembly.add(statusLed);
+
+    // --- 5D. HC-SR04 Ultrasonic Sensor (Protruding out Front +X Wall) ---
+    const sensorGroup = new THREE.Group();
+    sensorGroup.position.set(boxW / 2 - 0.05, 0.8 + boxH * 0.55, 0);
+    wristbandAssembly.add(sensorGroup);
+
+    // Blue PCB backing of HC-SR04
+    const sensorPcb = new THREE.Mesh(
+      new THREE.BoxGeometry(0.14, 1.25, 2.85),
+      new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.4, metalness: 0.2 })
+    );
+    sensorPcb.position.set(-0.08, 0, 0);
+    sensorGroup.add(sensorPcb);
+    registerInteractive(sensorPcb, 'ultrasonic');
+
+    // Two Cylindrical Transducer "Eyes" (TRIG & ECHO)
+    const barrelMat = new THREE.MeshStandardMaterial({
+      color: 0xd1d5db,
+      metalness: 0.85,
+      roughness: 0.22
+    });
+    const meshCoreMat = new THREE.MeshStandardMaterial({
+      color: 0x1e293b,
+      metalness: 0.4,
+      roughness: 0.7
+    });
+
+    function createTransducerEye(zPos) {
+      const eyeGroup = new THREE.Group();
+      eyeGroup.position.set(0.38, 0, zPos);
+
+      const outerCyl = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.52, 0.78, 32), barrelMat);
+      outerCyl.rotation.z = Math.PI / 2;
+      outerCyl.castShadow = true;
+      eyeGroup.add(outerCyl);
+
+      const innerMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.80, 24), meshCoreMat);
+      innerMesh.rotation.z = Math.PI / 2;
+      eyeGroup.add(innerMesh);
+
+      registerInteractive(outerCyl, 'ultrasonic');
+      return eyeGroup;
+    }
+
+    const trigEye = createTransducerEye(-0.78); // TRIG transducer
+    const echoEye = createTransducerEye(0.78);  // ECHO transducer
+    sensorGroup.add(trigEye, echoEye);
+
+    // Crystal Oscillator on HC-SR04
+    const crystal = new THREE.Mesh(
+      new THREE.BoxGeometry(0.16, 0.22, 0.55),
+      barrelMat
+    );
+    crystal.position.set(0.05, 0.46, 0);
+    sensorGroup.add(crystal);
+
+    // --- 5E. Internal Components (Visible in X-Ray Mode!) ---
+    const internalGroup = new THREE.Group();
+    internalGroup.position.set(0, 0.92, 0);
+    wristbandAssembly.add(internalGroup);
+
+    // 1. Mini 170-Point Breadboard
+    const bbMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(2.3, 0.28, 1.75),
+      new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.6 })
+    );
+    bbMesh.position.set(-0.25, 0.14, -0.55);
+    internalGroup.add(bbMesh);
+    registerInteractive(bbMesh, 'breadboard');
+
+    // Breadboard center groove
+    const bbGroove = new THREE.Mesh(
+      new THREE.BoxGeometry(2.32, 0.3, 0.14),
+      new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.8 })
+    );
+    bbGroove.position.set(-0.25, 0.14, -0.55);
+    internalGroup.add(bbGroove);
+
+    // 2. Arduino Nano Board (Mounted on Mini Breadboard)
+    const nanoGroup = new THREE.Group();
+    nanoGroup.position.set(-0.25, 0.44, -0.55);
+    internalGroup.add(nanoGroup);
+
+    const nanoPcb = new THREE.Mesh(
+      new THREE.BoxGeometry(2.1, 0.1, 0.85),
+      new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.35, metalness: 0.2 })
+    );
+    nanoGroup.add(nanoPcb);
+    registerInteractive(nanoPcb, 'arduino');
+
+    // ATmega328P Chip (Rotated 45 deg like real Nano)
+    const atmegaChip = new THREE.Mesh(
+      new THREE.BoxGeometry(0.38, 0.14, 0.38),
+      new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.4 })
+    );
+    atmegaChip.position.set(0.1, 0.08, 0);
+    atmegaChip.rotation.y = Math.PI / 4;
+    nanoGroup.add(atmegaChip);
+    registerInteractive(atmegaChip, 'arduino');
+
+    // Mini USB Connector on back of Arduino Nano
+    const usbPort = new THREE.Mesh(
+      new THREE.BoxGeometry(0.45, 0.22, 0.36),
+      barrelMat
+    );
+    usbPort.position.set(-0.92, 0.12, 0);
+    nanoGroup.add(usbPort);
+
+    // 3. 2N2222 NPN Transistor + 1kΩ Resistor + 1N4007 Diode (Driver Circuit)
+    const transistorBody = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.14, 0.14, 0.28, 16, 1, false, 0, Math.PI),
+      new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.3 })
+    );
+    transistorBody.position.set(0.55, 0.45, 0.65);
+    internalGroup.add(transistorBody);
+    registerInteractive(transistorBody, 'transistor');
+
+    // 1kΩ Resistor
+    const resistorBody = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.06, 0.06, 0.35, 12),
+      new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.5 })
+    );
+    resistorBody.rotation.z = Math.PI / 2;
+    resistorBody.position.set(0.15, 0.36, 0.55);
+    internalGroup.add(resistorBody);
+    registerInteractive(resistorBody, 'transistor');
+
+    // 1N4007 Flyback Diode
+    const diodeBody = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.07, 0.07, 0.34, 12),
+      new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.4 })
+    );
+    diodeBody.rotation.x = Math.PI / 2;
+    diodeBody.position.set(0.85, 0.36, 0.85);
+    internalGroup.add(diodeBody);
+    registerInteractive(diodeBody, 'diode');
+
+    // 4. Mini Coin Vibration Motor (Resting on bottom plate for maximum haptic transfer)
+    const motorMesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.45, 0.45, 0.16, 24),
+      new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.85, roughness: 0.2 })
+    );
+    motorMesh.position.set(0.95, 0.1, 1.15);
+    internalGroup.add(motorMesh);
+    registerInteractive(motorMesh, 'motor');
+
+    // 5. Compact 9V / LiPo Battery Pack
+    const batteryMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(1.75, 0.72, 1.05),
+      new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.45, metalness: 0.3 })
+    );
+    batteryMesh.position.set(-0.75, 0.38, 1.05);
+    internalGroup.add(batteryMesh);
+    registerInteractive(batteryMesh, 'battery');
+
+    const batteryAccent = new THREE.Mesh(
+      new THREE.BoxGeometry(0.45, 0.74, 1.07),
+      new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.4 })
+    );
+    batteryAccent.position.set(-0.1, 0.38, 1.05);
+    internalGroup.add(batteryAccent);
+
+    // 6. Color-Coded Jumper Wires (Connecting Nano to HC-SR04 & Motor Driver)
+    function createJumperWire(pointsArray, hexColor) {
+      const curve = new THREE.CatmullRomCurve3(pointsArray.map(p => new THREE.Vector3(...p)));
+      const geo = new THREE.TubeGeometry(curve, 20, 0.032, 8, false);
+      const mat = new THREE.MeshStandardMaterial({ color: hexColor, roughness: 0.4 });
+      return new THREE.Mesh(geo, mat);
+    }
+
+    // Red (5V), Black (GND), Green (TRIG D6), Yellow (ECHO D7), Blue (D9 Motor)
+    internalGroup.add(
+      createJumperWire([[0.3, 0.45, -0.25], [1.1, 0.95, -0.4], [1.65, 1.1, -0.4]], 0xef4444),
+      createJumperWire([[0.2, 0.45, -0.25], [1.0, 0.85, -0.15], [1.65, 1.0, -0.15]], 0x1e293b),
+      createJumperWire([[0.0, 0.45, -0.25], [0.9, 1.05, 0.15], [1.65, 1.1, 0.15]], 0x10b981),
+      createJumperWire([[-0.1, 0.45, -0.25], [0.85, 0.9, 0.4], [1.65, 1.0, 0.4]], 0xf59e0b),
+      createJumperWire([[-0.3, 0.45, -0.2], [0.05, 0.65, 0.3], [0.15, 0.38, 0.55]], 0x3b82f6)
+    );
+
+    // =========================================================================
+    // 6. MOVABLE 3D OBSTACLE & ULTRASONIC WAVE PROPAGATION
+    // =========================================================================
+    const obstacleGroup = new THREE.Group();
+    scene.add(obstacleGroup);
+
+    // Sleek Architectural Obstacle Pillar / Wall
+    const obsMat = new THREE.MeshStandardMaterial({
+      color: 0x334155,
+      roughness: 0.5,
+      metalness: 0.2
+    });
+    const obstacleMesh = new THREE.Mesh(new THREE.BoxGeometry(1.4, 5.2, 5.2), obsMat);
+    obstacleMesh.position.set(0, 2.6, 0);
+    obstacleMesh.castShadow = true;
+    obstacleMesh.receiveShadow = true;
+    obstacleGroup.add(obstacleMesh);
+
+    // Glowing Target Stripe on Obstacle Face
+    const targetStripeMat = new THREE.MeshStandardMaterial({
+      color: 0x2dd4bf,
+      emissive: 0x2dd4bf,
+      emissiveIntensity: 0.8
+    });
+    const targetStripe = new THREE.Mesh(new THREE.BoxGeometry(0.08, 3.6, 0.25), targetStripeMat);
+    targetStripe.position.set(-0.72, 2.6, 0);
+    obstacleGroup.add(targetStripe);
+
+    // Ultrasonic Wave Rings Pool (Outgoing from TRIG & Reflected to ECHO)
+    const waveRings = [];
+    const ringGeo = new THREE.RingGeometry(0.35, 0.46, 32);
+
+    for (let i = 0; i < 6; i++) {
+      const outMat = new THREE.MeshBasicMaterial({
+        color: 0x2dd4bf,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.0
+      });
+      const outRing = new THREE.Mesh(ringGeo, outMat);
+      outRing.rotation.y = Math.PI / 2;
+      scene.add(outRing);
+
+      const echoMat = new THREE.MeshBasicMaterial({
+        color: 0xfb7185,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.0
+      });
+      const echoRing = new THREE.Mesh(ringGeo, echoMat);
+      echoRing.rotation.y = Math.PI / 2;
+      scene.add(echoRing);
+
+      waveRings.push({ outRing, echoRing, phase: i / 6 });
+    }
+
+    // Distance Laser Guide Line on Floor
+    const lineMat = new THREE.LineDashedMaterial({
+      color: 0x475569,
+      dashSize: 0.35,
+      gapSize: 0.25
+    });
+    const lineGeo = new THREE.BufferGeometry().setFromPoints([
+      new THREE.Vector3(-1.2, 0.05, 0),
+      new THREE.Vector3(8, 0.05, 0)
+    ]);
+    const guideLine = new THREE.Line(lineGeo, lineMat);
+    guideLine.computeLineDistances();
+    scene.add(guideLine);
+
+    // =========================================================================
+    // 7. COORDINATE MAPPING & UI SYNCHRONIZATION
+    // =========================================================================
+    // Front of HC-SR04 transducers sits at X = -1.25 in world space
+    const SENSOR_FRONT_X = -1.25;
+    const CM_TO_WORLD = 0.13; // 10cm -> 1.3 units, 140cm -> 18.2 units
+
+    function getObstacleFrontX(cm) {
+      return SENSOR_FRONT_X + cm * CM_TO_WORLD;
+    }
+
+    // DOM Elements
+    const hudDistance = document.getElementById('hud-distance');
+    const hudEcho = document.getElementById('hud-echo');
+    const hudZoneBadge = document.getElementById('hud-zone-badge');
+    const hudMotorState = document.getElementById('hud-motor-state');
+    const pulseBlocks = [
+      document.getElementById('pulse-block-1'),
+      document.getElementById('pulse-block-2'),
+      document.getElementById('pulse-block-3')
+    ];
+    const distanceSlider = document.getElementById('distance-slider');
+
+    function updateTelemetryUI() {
+      const cm = Math.round(state.distanceCm);
+      hudDistance.textContent = state.powerOn ? cm : '--';
+
+      // Echo Time (µs) = (Distance * 2) / 0.034
+      const echoUs = Math.round((cm * 2) / 0.034);
+      hudEcho.textContent = state.powerOn ? echoUs : '--';
+
+      // Update 3D Obstacle X Position
+      const obsFrontX = getObstacleFrontX(cm);
+      obstacleGroup.position.x = obsFrontX + 0.7; // Half obstacle width = 0.7
+
+      // Update Floor Guide Line
+      const positions = guideLine.geometry.attributes.position.array;
+      positions[3] = obsFrontX;
+      guideLine.geometry.attributes.position.needsUpdate = true;
+      guideLine.computeLineDistances();
+
+      if (!state.powerOn) {
+        state.activePulsesCount = 0;
+        hudZoneBadge.textContent = "SYSTEM OFF";
+        hudZoneBadge.className = "text-[11px] font-mono-code font-bold px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700";
+        targetStripeMat.color.setHex(0x475569);
+        targetStripeMat.emissive.setHex(0x000000);
+        return;
+      }
+
+      // Apply exact thresholds from PPT Slide 7:
+      // > 100 cm: No vibration
+      // 51-100 cm: 1 short pulse
+      // 21-50 cm: 2 short pulses
+      // <= 20 cm: 3 quick pulses
+      if (cm > 100) {
+        state.activePulsesCount = 0;
+        hudZoneBadge.textContent = "> 100 cm • Safe (0 Pulses)";
+        hudZoneBadge.className = "text-[11px] font-mono-code font-bold px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-600";
+        hudDistance.className = "text-3xl font-extrabold font-mono-code text-slate-200";
+        targetStripeMat.color.setHex(0x38bdf8);
+        targetStripeMat.emissive.setHex(0x38bdf8);
+      } else if (cm >= 51) {
+        state.activePulsesCount = 1;
+        hudZoneBadge.textContent = "51–100 cm • 1 Short Pulse";
+        hudZoneBadge.className = "text-[11px] font-mono-code font-bold px-2.5 py-0.5 rounded-full bg-teal-500/20 text-teal-300 border border-teal-500/40";
+        hudDistance.className = "text-3xl font-extrabold font-mono-code text-teal-400";
+        targetStripeMat.color.setHex(0x2dd4bf);
+        targetStripeMat.emissive.setHex(0x2dd4bf);
+      } else if (cm >= 21) {
+        state.activePulsesCount = 2;
+        hudZoneBadge.textContent = "21–50 cm • 2 Short Pulses";
+        hudZoneBadge.className = "text-[11px] font-mono-code font-bold px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40";
+        hudDistance.className = "text-3xl font-extrabold font-mono-code text-amber-400";
+        targetStripeMat.color.setHex(0xfbbf24);
+        targetStripeMat.emissive.setHex(0xfbbf24);
+      } else {
+        state.activePulsesCount = 3;
+        hudZoneBadge.textContent = "≤ 20 cm • 3 Quick Pulses";
+        hudZoneBadge.className = "text-[11px] font-mono-code font-bold px-2.5 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/40";
+        hudDistance.className = "text-3xl font-extrabold font-mono-code text-rose-400";
+        targetStripeMat.color.setHex(0xfb7185);
+        targetStripeMat.emissive.setHex(0xfb7185);
+      }
+    }
+
+    // =========================================================================
+    // 8. INTERACTIVE CONTROLS & RAYCASTING
+    // =========================================================================
+    distanceSlider.addEventListener('input', (e) => {
+      state.distanceCm = parseFloat(e.target.value);
+      if (state.autoMove) toggleAutoMove(false);
+      updateTelemetryUI();
+    });
+
+    // Power Button
+    const btnPower = document.getElementById('btn-power');
+    const powerLabel = document.getElementById('power-label');
+    btnPower.addEventListener('click', () => {
+      state.powerOn = !state.powerOn;
+      if (state.powerOn) {
+        btnPower.className = "px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition-all bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-500/30";
+        powerLabel.textContent = "POWER: ON";
+        switchKnob.position.x = 0.16;
+        ledMat.emissiveIntensity = 1.5;
+      } else {
+        btnPower.className = "px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition-all bg-rose-500/20 text-rose-300 border border-rose-500/40 hover:bg-rose-500/30";
+        powerLabel.textContent = "POWER: OFF";
+        switchKnob.position.x = -0.16;
+        ledMat.emissiveIntensity = 0.0;
+      }
+      updateTelemetryUI();
+    });
+
+    // X-Ray Enclosure Button
+    const btnXray = document.getElementById('btn-xray');
+    const xrayLabel = document.getElementById('xray-label');
+    btnXray.addEventListener('click', () => {
+      state.xrayMode = !state.xrayMode;
+      if (state.xrayMode) {
+        btnXray.className = "px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition-all bg-teal-500/25 text-teal-200 border border-teal-400/60 shadow-lg shadow-teal-500/20";
+        xrayLabel.textContent = "Solid Enclosure";
+        enclosureMat.opacity = 0.16;
+        enclosureMat.depthWrite = false;
+        lidMat.opacity = 0.12;
+        lidMat.depthWrite = false;
+        topLid.position.y = 0.8 + boxH + 0.55; // Lift lid slightly for clear view
+      } else {
+        btnXray.className = "px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition-all bg-slate-800/90 text-slate-300 border border-slate-700 hover:border-teal-400/50 hover:text-teal-300";
+        xrayLabel.textContent = "X-Ray Enclosure";
+        enclosureMat.opacity = 1.0;
+        enclosureMat.depthWrite = true;
+        lidMat.opacity = 1.0;
+        lidMat.depthWrite = true;
+        topLid.position.y = 0.8 + boxH + 0.06;
+      }
+    });
+
+    // Audio Toggle Button
+    const btnAudio = document.getElementById('btn-audio');
+    const audioIcon = document.getElementById('audio-icon');
+    const audioLabel = document.getElementById('audio-label');
+    btnAudio.addEventListener('click', () => {
+      state.audioEnabled = !state.audioEnabled;
+      if (state.audioEnabled) {
+        audioIcon.className = "fa-solid fa-volume-high text-teal-400";
+        audioLabel.textContent = "Haptic Audio: ON";
+        triggerHapticSound(0.08, 160);
+      } else {
+        audioIcon.className = "fa-solid fa-volume-xmark text-rose-400";
+        audioLabel.textContent = "Haptic Audio: OFF";
+      }
+    });
+
+    // Auto-Move Demo Toggle
+    const btnAutoMove = document.getElementById('btn-auto-move');
+    const autoIcon = document.getElementById('auto-icon');
+    const autoLabel = document.getElementById('auto-label');
+
+    function toggleAutoMove(forceVal) {
+      state.autoMove = typeof forceVal === 'boolean' ? forceVal : !state.autoMove;
+      if (state.autoMove) {
+        autoIcon.className = "fa-solid fa-pause text-[9px]";
+        autoLabel.textContent = "Pause Demo";
+        btnAutoMove.classList.add('bg-teal-500/20', 'border-teal-400/50');
+      } else {
+        autoIcon.className = "fa-solid fa-play text-[9px]";
+        autoLabel.textContent = "Auto-Demo";
+        btnAutoMove.classList.remove('bg-teal-500/20', 'border-teal-400/50');
+      }
+    }
+    btnAutoMove.addEventListener('click', () => toggleAutoMove());
+
+    // Reset Camera
+    document.getElementById('btn-reset-cam').addEventListener('click', () => {
+      if (isWebGLAvailable) {
+        camera.position.set(14, 11, 18);
+        controls.target.set(2.5, 2.2, 0);
+        controls.update();
+      }
+    });
+
+    // Raycasting for Hovering over Internal Components
+    const raycaster = new THREE.Raycaster();
+    const mouse = new THREE.Vector2();
+    const tooltip = document.getElementById('component-tooltip');
+    const tooltipTitle = document.getElementById('tooltip-title');
+    const tooltipPin = document.getElementById('tooltip-pin');
+    const tooltipDesc = document.getElementById('tooltip-desc');
+
+    window.addEventListener('pointermove', (event) => {
+      if (!isWebGLAvailable) return;
+      mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
+      mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
+
+      raycaster.setFromCamera(mouse, camera);
+      const intersects = raycaster.intersectObjects(interactiveMeshes, false);
+
+      if (intersects.length > 0) {
+        const key = intersects[0].object.userData.componentKey;
+        const info = componentMetadata[key];
+        if (info) {
+          tooltipTitle.textContent = info.title;
+          tooltipPin.textContent = info.pin;
+          tooltipDesc.textContent = info.desc;
+          tooltip.style.left = Math.min(event.clientX + 16, window.innerWidth - 330) + 'px';
+          tooltip.style.top = Math.min(event.clientY + 16, window.innerHeight - 140) + 'px';
+          tooltip.classList.remove('hidden');
+          document.body.style.cursor = 'pointer';
+          return;
+        }
+      }
+      tooltip.classList.add('hidden');
+      document.body.style.cursor = 'default';
+    });
+
+    // Responsive Resize
+    window.addEventListener('resize', () => {
+      if (isWebGLAvailable && renderer) {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      } else if (fallbackCanvas) {
+        fallbackCanvas.width = window.innerWidth;
+        fallbackCanvas.height = window.innerHeight;
+      }
+    });
+
+    // =========================================================================
+    // 9. MAIN ANIMATION & HAPTIC PULSE LOOP
+    // =========================================================================
+    const clock = new THREE.Clock();
+    let prevPulseActive = false;
+
+    // 2D Technical Hardware Schematic Renderer (used automatically if WebGL context is unavailable)
+    function renderFallbackScene(elapsed, isBuzzingNow) {
+      if (!fallbackCtx || !fallbackCanvas) return;
+      const ctx = fallbackCtx;
+      const w = fallbackCanvas.width;
+      const h = fallbackCanvas.height;
+
+      ctx.clearRect(0, 0, w, h);
+
+      // Background grid
+      ctx.fillStyle = '#0b1120';
+      ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 1;
+      const step = 36;
+      for (let x = 0; x < w; x += step) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+      }
+      for (let y = 0; y < h; y += step) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+      }
+
+      const centerY = h * 0.44;
+      const shakeX = isBuzzingNow ? (Math.random() - 0.5) * 7 : 0;
+      const shakeY = isBuzzingNow ? (Math.random() - 0.5) * 7 : 0;
+      const boxX = Math.max(60, w * 0.16) + shakeX;
+      const boxY = centerY - 75 + shakeY;
+      const boxWidth = 160;
+      const boxHeight = 140;
+
+      // Wrist strap
+      ctx.fillStyle = '#18181b';
+      ctx.beginPath();
+      ctx.roundRect(boxX + 45, boxY - 35, 70, 210, 16);
+      ctx.fill();
+
+      // Enclosure body (solid or X-ray translucent)
+      ctx.fillStyle = state.xrayMode ? 'rgba(15, 118, 110, 0.22)' : '#0f766e';
+      ctx.strokeStyle = '#2dd4bf';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.roundRect(boxX, boxY, boxWidth, boxHeight, 14);
+      ctx.fill();
+      ctx.stroke();
+
+      // Internal components visible when X-Ray mode is toggled
+      if (state.xrayMode) {
+        // Mini breadboard & Arduino Nano
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(boxX + 16, boxY + 18, 92, 50);
+        ctx.fillStyle = '#1d4ed8';
+        ctx.fillRect(boxX + 22, boxY + 26, 80, 34);
+        ctx.fillStyle = '#e2e8f0';
+        ctx.font = 'bold 10px JetBrains Mono, monospace';
+        ctx.fillText('NANO', boxX + 44, boxY + 46);
+
+        // Coin vibration motor
+        ctx.fillStyle = isBuzzingNow ? '#fb7185' : '#94a3b8';
+        ctx.beginPath();
+        ctx.arc(boxX + 125, boxY + 104, 18, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#0f172a';
+        ctx.fillText('M', boxX + 121, boxY + 108);
+
+        // Battery pack
+        ctx.fillStyle = '#334155';
+        ctx.fillRect(boxX + 16, boxY + 84, 78, 38);
+        ctx.fillStyle = '#d97706';
+        ctx.fillRect(boxX + 76, boxY + 84, 18, 38);
+      } else {
+        ctx.fillStyle = '#ccfbf1';
+        ctx.font = 'bold 13px Inter, sans-serif';
+        ctx.fillText('WRISTBAND', boxX + 38, boxY + 66);
+        ctx.font = '11px JetBrains Mono, monospace';
+        ctx.fillStyle = '#5eead4';
+        ctx.fillText('HC-SR04 + NANO', boxX + 30, boxY + 86);
+      }
+
+      // Status LED
+      ctx.fillStyle = !state.powerOn ? '#334155' : isBuzzingNow ? '#fb7185' : '#2dd4bf';
+      ctx.beginPath();
+      ctx.arc(boxX + 24, boxY + 18, 6, 0, Math.PI * 2);
+      ctx.fill();
+
+      // HC-SR04 Ultrasonic Transducers on Front (+X)
+      const sensorX = boxX + boxWidth;
+      ctx.fillStyle = '#0284c7';
+      ctx.fillRect(sensorX, boxY + 24, 10, 92);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(sensorX + 10, boxY + 32, 22, 28);
+      ctx.fillRect(sensorX + 10, boxY + 80, 22, 28);
+
+      // Movable Obstacle Position mapped to distanceCm
+      const minObsX = sensorX + 75;
+      const maxObsX = Math.max(minObsX + 120, w - 140);
+      const normDist = (state.distanceCm - 10) / (140 - 10);
+      const obsX = minObsX + normDist * (maxObsX - minObsX);
+
+      // Ultrasonic Wave Arcs (TRIG -> Obstacle & Reflected ECHO)
+      if (state.powerOn) {
+        const span = obsX - (sensorX + 34);
+        for (let i = 0; i < 4; i++) {
+          const p = ((elapsed * 0.85) + i / 4) % 1;
+          const waveX = sensorX + 34 + p * span;
+          ctx.strokeStyle = `rgba(45, 212, 191, ${Math.sin(p * Math.PI) * 0.8})`;
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(waveX, boxY + 46, 14 + p * 22, -Math.PI / 3, Math.PI / 3);
+          ctx.stroke();
+
+          const echoX = obsX - p * span;
+          ctx.strokeStyle = `rgba(251, 113, 133, ${Math.sin(p * Math.PI) * 0.65})`;
+          ctx.beginPath();
+          ctx.arc(echoX, boxY + 94, 14 + p * 18, (2 * Math.PI) / 3, (4 * Math.PI) / 3);
+          ctx.stroke();
+        }
+      }
+
+      // Distance Dashed Measurement Line
+      ctx.save();
+      ctx.setLineDash([6, 6]);
+      ctx.strokeStyle = '#64748b';
+      ctx.beginPath();
+      ctx.moveTo(sensorX + 34, boxY + boxHeight + 30);
+      ctx.lineTo(obsX, boxY + boxHeight + 30);
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = 'bold 12px JetBrains Mono, monospace';
+      ctx.fillText(`${Math.round(state.distanceCm)} cm`, (sensorX + 34 + obsX) / 2 - 22, boxY + boxHeight + 22);
+
+      // Obstacle Pillar
+      ctx.fillStyle = '#334155';
+      ctx.beginPath();
+      ctx.roundRect(obsX, centerY - 115, 44, 230, 10);
+      ctx.fill();
+
+      ctx.fillStyle = state.activePulsesCount === 3 ? '#fb7185' : state.activePulsesCount === 2 ? '#fbbf24' : state.activePulsesCount === 1 ? '#2dd4bf' : '#38bdf8';
+      ctx.fillRect(obsX, centerY - 85, 6, 170);
+    }
+
+    function updatePulseBlocksVisual(pulsesTotal, activeIdx, isBuzzing) {
+      for (let i = 0; i < 3; i++) {
+        const block = pulseBlocks[i];
+        if (!state.powerOn || i >= pulsesTotal) {
+          block.className = "w-12 h-5 rounded-md bg-slate-800/80 border border-slate-700/70 transition-all duration-75";
+        } else if (isBuzzing && i === activeIdx) {
+          const colorCls = pulsesTotal === 3
+            ? "bg-rose-500 shadow-lg shadow-rose-500/60 scale-105"
+            : pulsesTotal === 2
+              ? "bg-amber-400 shadow-lg shadow-amber-400/60 scale-105"
+              : "bg-teal-400 shadow-lg shadow-teal-400/60 scale-105";
+          block.className = `w-12 h-5 rounded-md ${colorCls} transition-all duration-75`;
+        } else {
+          const dimCls = pulsesTotal === 3
+            ? "bg-rose-950/80 border border-rose-500/40"
+            : pulsesTotal === 2
+              ? "bg-amber-950/80 border border-amber-500/40"
+              : "bg-teal-950/80 border border-teal-500/40";
+          block.className = `w-12 h-5 rounded-md ${dimCls} transition-all duration-75`;
+        }
+      }
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+
+      const dt = clock.getDelta();
+      const elapsed = clock.getElapsedTime();
+
+      // 1. Auto-Move Obstacle Sweep
+      if (state.autoMove) {
+        state.distanceCm += state.autoDir * 22 * dt;
+        if (state.distanceCm <= 12) {
+          state.distanceCm = 12;
+          state.autoDir = 1;
+        } else if (state.distanceCm >= 135) {
+          state.distanceCm = 135;
+          state.autoDir = -1;
+        }
+        distanceSlider.value = Math.round(state.distanceCm);
+        updateTelemetryUI();
+      }
+
+      // 2. Animate Ultrasonic Sound Waves (TRIG -> Obstacle -> ECHO)
+      const obsFrontX = getObstacleFrontX(state.distanceCm);
+      const travelDist = Math.max(0.5, obsFrontX - SENSOR_FRONT_X);
+
+      waveRings.forEach((item) => {
+        if (!state.powerOn) {
+          item.outRing.material.opacity = 0;
+          item.echoRing.material.opacity = 0;
+          return;
+        }
+
+        // Advance wave phase continuously
+        item.phase = (item.phase + dt * 0.85) % 1;
+        const p = item.phase;
+
+        // Outgoing wave from TRIG transducer (z = -0.78)
+        item.outRing.position.set(
+          SENSOR_FRONT_X + p * travelDist,
+          3.36,
+          -0.78
+        );
+        const outScale = 0.6 + p * 1.6;
+        item.outRing.scale.set(outScale, outScale, 1);
+        item.outRing.material.opacity = Math.sin(p * Math.PI) * 0.75;
+
+        // Reflected echo wave returning to ECHO transducer (z = +0.78)
+        item.echoRing.position.set(
+          obsFrontX - p * travelDist,
+          3.36,
+          0.78
+        );
+        const echoScale = 0.6 + p * 1.4;
+        item.echoRing.scale.set(echoScale, echoScale, 1);
+        item.echoRing.material.opacity = Math.sin(p * Math.PI) * 0.55;
+      });
+
+      // 3. Haptic Vibration Pattern Generator (Matches Arduino C++ Logic)
+      let isBuzzingNow = false;
+      let activePulseIdx = -1;
+
+      if (state.powerOn && state.activePulsesCount > 0) {
+        // 1.1 second repeating cycle divided into pulse windows + pause
+        const cyclePeriod = state.activePulsesCount === 3 ? 0.95 : 1.15;
+        const cycleTime = elapsed % cyclePeriod;
+        const pulseWindow = 0.24; // Each pulse slot is 240ms
+        const pulseOnDuration = 0.13; // Motor ON for 130ms, OFF for 110ms
+
+        const slot = Math.floor(cycleTime / pulseWindow);
+        const timeInSlot = cycleTime % pulseWindow;
+
+        if (slot < state.activePulsesCount && timeInSlot < pulseOnDuration) {
+          isBuzzingNow = true;
+          activePulseIdx = slot;
+        }
+      }
+
+      // Trigger Audio Buzz on rising edge of each pulse
+      if (isBuzzingNow && !prevPulseActive) {
+        const pitch = state.activePulsesCount === 3 ? 185 : state.activePulsesCount === 2 ? 160 : 140;
+        triggerHapticSound(0.11, pitch);
+      }
+      prevPulseActive = isBuzzingNow;
+
+      // Apply 3D Physical Vibration Shake & LED Pulse
+      if (isBuzzingNow) {
+        wristbandAssembly.position.x = -3.5 + (Math.random() - 0.5) * 0.09;
+        wristbandAssembly.position.y = 2.1 + (Math.random() - 0.5) * 0.09;
+        wristbandAssembly.position.z = (Math.random() - 0.5) * 0.09;
+        ledMat.color.setHex(0xfb7185);
+        ledMat.emissive.setHex(0xfb7185);
+        ledMat.emissiveIntensity = 2.8;
+        hudMotorState.textContent = `VIBRATING (${activePulseIdx + 1}/${state.activePulsesCount})`;
+        hudMotorState.className = "text-[11px] font-mono-code font-bold text-rose-400";
+      } else {
+        wristbandAssembly.position.set(-3.5, 2.1, 0);
+        if (state.powerOn) {
+          ledMat.color.setHex(0x2dd4bf);
+          ledMat.emissive.setHex(0x2dd4bf);
+          ledMat.emissiveIntensity = 1.2;
+          hudMotorState.textContent = "MOTOR: IDLE";
+          hudMotorState.className = "text-[11px] font-mono-code text-slate-400";
+        } else {
+          hudMotorState.textContent = "MOTOR: OFF";
+          hudMotorState.className = "text-[11px] font-mono-code text-slate-600";
+        }
+      }
+
+      updatePulseBlocksVisual(state.activePulsesCount, activePulseIdx, isBuzzingNow);
+
+      if (isWebGLAvailable && renderer) {
+        controls.update();
+        renderer.render(scene, camera);
+      } else {
+        renderFallbackScene(elapsed, isBuzzingNow);
+      }
+    }
+
+    // Initialize on Window Load
+    window.onload = function () {
+      updateTelemetryUI();
+      animate();
+    };
+  </script>
+</body>
+</html>
