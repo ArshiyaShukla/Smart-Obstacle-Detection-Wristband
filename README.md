@@ -1,6 +1,6 @@
 # Smart Obstacle-Detection Wristband
 
-### A Low-Cost Wearable Assistive Technology Prototype
+### A Wearable Assistive Technology Prototype
 
 An Arduino-based wristband that detects nearby obstacles using ultrasonic sensing and communicates distance through tactile vibration patterns.
 
@@ -12,7 +12,7 @@ An Arduino-based wristband that detects nearby obstacles using ultrasonic sensin
 - **Project Mentor:** Dr. Neeraj Pathak
 - **Submission Date:** 27 November 2026
 
-- ## 👥 Project Team
+ ## 👥 Project Team
 
 This project was developed collaboratively by:
 
@@ -48,7 +48,7 @@ The main objectives of this project are:
 - **Tactile Feedback:** Generate different vibration patterns based on obstacle distance.
 - **Assistive Technology:** Demonstrate a low-cost wearable application using embedded electronics.
 
-## ✨ Key Features
+## 💡 Key Features
 
 - **Ultrasonic Sensing:** Detects nearby obstacles using the HC-SR04 sensor.
 - **Real-Time Distance Measurement:** Continuously measures the distance of objects.
@@ -126,7 +126,7 @@ The following table describes the hardware connections used in the prototype.
 
 ### Circuit Diagram
 
-*Circuit diagram will be added here.*
+[Click here to view the Tinkercad circuit diagram](circuit-diagram.png)
 
 ## 💻 Software Implementation
 
