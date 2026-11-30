@@ -147,7 +147,7 @@ The implementation involves:
 
 ## 🎬 Project Demonstration
 
-This section showcases the simulation and working implementation of the Smart Obstacle-Detection Wristband.
+[Click here to explore the Smart Obstacle-Detection Wristband simulation](https://arshiyashukla.github.io/Smart-Obstacle-Detection-Wristband/)
 
 ### Simulation Demo
 
@@ -170,7 +170,7 @@ The Smart Obstacle-Detection Wristband can be further improved through the follo
 
 ## 📄 Project Report
 
-The detailed project report will be added soon.
+[Click here to view the complete project report (PDF)](Smart_Obstacle_Detection_Wristband_Report.pdf)
 
 ## 🎓 Acknowledgement
 
